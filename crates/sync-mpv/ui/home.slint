@@ -1,0 +1,201 @@
+import { MaterialPalette, MaterialTypography, MaterialText, TextField, FilledButton, TonalButton, IconButton, HorizontalDivider, CircularProgressIndicator, TextButton } from "@material";
+import { AppIcons } from "icons.slint";
+import { Panel, Middle } from "parts.slint";
+
+// The first screen: choose a name and a server, then create or join a room.
+export component Home {
+    in_out property <string> name;
+    in_out property <string> server;
+    in_out property <string> invite;
+    in property <string> error;
+
+    callback create();
+    callback join();
+    callback open_settings();
+
+    IconButton {
+        x: parent.width - self.width - 12px;
+        y: 12px;
+        icon: AppIcons.settings;
+        tooltip: "Settings";
+
+        clicked => {
+            root.open_settings();
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        padding: 24px;
+
+        HorizontalLayout {
+            alignment: center;
+
+            VerticalLayout {
+                width: min(440px, root.width - 48px);
+                spacing: 24px;
+
+                VerticalLayout {
+                    spacing: 8px;
+
+                    MaterialText {
+                        text: "Watch together";
+                        style: MaterialTypography.display_small;
+                        color: MaterialPalette.on_surface;
+                    }
+
+                    MaterialText {
+                        text: "Everyone plays the video in their own mpv. sync-mpv keeps you in time.";
+                        wrap: word_wrap;
+                        style: MaterialTypography.body_large;
+                        color: MaterialPalette.on_surface_variant;
+                    }
+                }
+
+                Panel {
+                    inner_padding: 24px;
+                    inner_spacing: 16px;
+
+                    name_field := TextField {
+                        label: "Your name";
+                        leading_icon: AppIcons.person;
+                        text <=> root.name;
+                    }
+
+                    TextField {
+                        label: "Server";
+                        leading_icon: AppIcons.cloud;
+                        supporting_text: "The address of a sync-mpv server, such as watch.example.com";
+                        text <=> root.server;
+                    }
+
+                    FilledButton {
+                        icon: AppIcons.add;
+                        text: "Create a room";
+                        enabled: root.name != "" && root.server != "";
+
+                        clicked => {
+                            root.create();
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+
+                        HorizontalDivider {
+                            horizontal_stretch: 1;
+                        }
+
+                        MaterialText {
+                            text: "or join one";
+                            style: MaterialTypography.label_medium;
+                            color: MaterialPalette.on_surface_variant;
+                        }
+
+                        HorizontalDivider {
+                            horizontal_stretch: 1;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+
+                        TextField {
+                            horizontal_stretch: 1;
+                            label: "Room code or invite link";
+                            leading_icon: AppIcons.link;
+                            text <=> root.invite;
+
+                            accepted => {
+                                root.join();
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+
+                            TonalButton {
+                                icon: AppIcons.login;
+                                text: "Join";
+                                enabled: root.name != "" && root.invite != "";
+
+                                clicked => {
+                                    root.join();
+                                }
+                            }
+                        }
+                    }
+
+                    if root.error != "" : Rectangle {
+                        background: MaterialPalette.error_container;
+                        border_radius: 12px;
+                        height: error_layout.preferred_height;
+
+                        error_layout := HorizontalLayout {
+                            padding: 12px;
+                            spacing: 12px;
+
+                            Middle {
+                                Image {
+                                    width: 20px;
+                                    height: 20px;
+                                    source: AppIcons.error;
+                                    colorize: MaterialPalette.on_error_container;
+                                }
+                            }
+
+                            MaterialText {
+                                horizontal_stretch: 1;
+                                text: root.error;
+                                wrap: word_wrap;
+                                style: MaterialTypography.body_medium;
+                                color: MaterialPalette.on_error_container;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Shown while the app connects to the server.
+export component Connecting {
+    in property <string> server;
+
+    callback cancel();
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 24px;
+
+        HorizontalLayout {
+            alignment: center;
+
+            CircularProgressIndicator {
+                width: 48px;
+                height: 48px;
+                indeterminate: true;
+            }
+        }
+
+        MaterialText {
+            horizontal_alignment: center;
+            text: "Connecting to " + root.server;
+            style: MaterialTypography.title_medium;
+            color: MaterialPalette.on_surface;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+
+            TextButton {
+                text: "Cancel";
+
+                clicked => {
+                    root.cancel();
+                }
+            }
+        }
+    }
+}

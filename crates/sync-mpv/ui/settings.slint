@@ -1,0 +1,275 @@
+import { MaterialPalette, MaterialTypography, MaterialText, TextField, FilledButton, TonalButton, TextButton, IconButton, Switch, ScrollView, HorizontalDivider } from "@material";
+import { AboutSlint } from "std-widgets.slint";
+import { AppIcons } from "icons.slint";
+import { Middle } from "parts.slint";
+
+export struct SettingsData {
+    name: string,
+    server: string,
+    password: string,
+    program: string,
+    folders: [string],
+    chat_on_video: bool,
+    accent: int,
+}
+
+component Section inherits VerticalLayout {
+    in property <string> title;
+    in property <string> detail;
+
+    spacing: 8px;
+
+    MaterialText {
+        text: root.title;
+        style: MaterialTypography.title_small;
+        color: MaterialPalette.primary;
+    }
+
+    if root.detail != "" : MaterialText {
+        text: root.detail;
+        wrap: word_wrap;
+        style: MaterialTypography.body_medium;
+        color: MaterialPalette.on_surface_variant;
+    }
+
+    @children
+}
+
+// The settings, shown above the current screen.
+export component Settings {
+    in_out property <SettingsData> data;
+    in property <[color]> accents;
+
+    callback close();
+    callback add_folder();
+    callback remove_folder(index: int);
+
+    // The scrim. A click outside the dialog closes it.
+    Rectangle {
+        background: MaterialPalette.scrim.with_alpha(32%);
+
+        TouchArea {
+            clicked => {
+                root.close();
+            }
+        }
+    }
+
+    dialog := Rectangle {
+        x: (parent.width - self.width) / 2;
+        width: min(560px, parent.width - 48px);
+        height: min(layout.preferred_height, parent.height - 48px);
+        background: MaterialPalette.surface_container_high;
+        border_radius: 28px;
+        clip: true;
+
+        // Clicks on the dialog itself must not reach the scrim.
+        TouchArea { }
+
+        layout := VerticalLayout {
+            HorizontalLayout {
+                padding: 24px;
+                padding_bottom: 16px;
+
+                MaterialText {
+                    horizontal_stretch: 1;
+                    text: "Settings";
+                    style: MaterialTypography.headline_small;
+                    color: MaterialPalette.on_surface;
+                }
+
+                Middle {
+                    IconButton {
+                        icon: AppIcons.close;
+                        tooltip: "Close";
+
+                        clicked => {
+                            root.close();
+                        }
+                    }
+                }
+            }
+
+            ScrollView {
+                vertical_stretch: 1;
+                min_height: 200px;
+                preferred_height: content.preferred_height;
+
+                content := VerticalLayout {
+                    padding_left: 24px;
+                    padding_right: 24px;
+                    padding_bottom: 24px;
+                    spacing: 24px;
+
+                    Section {
+                        title: "You";
+
+                        TextField {
+                            label: "Your name";
+                            leading_icon: AppIcons.person;
+                            text: root.data.name;
+
+                            edited(text) => {
+                                root.data.name = text;
+                            }
+                        }
+                    }
+
+                    Section {
+                        title: "Server";
+
+                        TextField {
+                            label: "Server address";
+                            leading_icon: AppIcons.cloud;
+                            text: root.data.server;
+
+                            edited(text) => {
+                                root.data.server = text;
+                            }
+                        }
+
+                        TextField {
+                            label: "Server password";
+                            supporting_text: "Only if the server asks for one.";
+                            input_type: password;
+                            text: root.data.password;
+
+                            edited(text) => {
+                                root.data.password = text;
+                            }
+                        }
+                    }
+
+                    Section {
+                        title: "Media folders";
+                        detail: "When the room plays a file, sync-mpv looks for a file with the same name in these folders and opens it for you.";
+
+                        for folder[index] in root.data.folders : HorizontalLayout {
+                            spacing: 8px;
+
+                            Middle {
+                                Image {
+                                    width: 24px;
+                                    source: AppIcons.folder_open;
+                                    colorize: MaterialPalette.on_surface_variant;
+                                }
+                            }
+
+                            MaterialText {
+                                horizontal_stretch: 1;
+                                vertical_alignment: center;
+                                text: folder;
+                                overflow: elide;
+                                style: MaterialTypography.body_large;
+                                color: MaterialPalette.on_surface;
+                            }
+
+                            Middle {
+                                IconButton {
+                                    icon: AppIcons.delete;
+                                    tooltip: "Stop looking in this folder";
+
+                                    clicked => {
+                                        root.remove_folder(index);
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+
+                            TonalButton {
+                                icon: AppIcons.add;
+                                text: "Add folder";
+
+                                clicked => {
+                                    root.add_folder();
+                                }
+                            }
+                        }
+                    }
+
+                    Section {
+                        title: "Player";
+
+                        TextField {
+                            label: "mpv program";
+                            placeholder_text: "mpv";
+                            supporting_text: "Leave empty to use mpv from PATH. Takes effect the next time mpv starts.";
+                            text: root.data.program;
+
+                            edited(text) => {
+                                root.data.program = text;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 16px;
+
+                            MaterialText {
+                                horizontal_stretch: 1;
+                                vertical_alignment: center;
+                                text: "Show chat and room events on the video";
+                                wrap: word_wrap;
+                                style: MaterialTypography.body_large;
+                                color: MaterialPalette.on_surface;
+                            }
+
+                            Switch {
+                                checked: root.data.chat_on_video;
+
+                                checked_state_changed(checked) => {
+                                    root.data.chat_on_video = checked;
+                                }
+                            }
+                        }
+                    }
+
+                    Section {
+                        title: "Accent color";
+
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+
+                            for accent[index] in root.accents : Rectangle {
+                                width: 40px;
+                                height: 40px;
+                                border_radius: 20px;
+                                border_width: root.data.accent == index ? 3px : 0px;
+                                border_color: MaterialPalette.on_surface;
+                                background: accent;
+
+                                if root.data.accent == index : Image {
+                                    width: 20px;
+                                    source: AppIcons.check;
+                                    colorize: white;
+                                }
+
+                                TouchArea {
+                                    mouse_cursor: pointer;
+
+                                    clicked => {
+                                        root.data.accent = index;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider { }
+
+                    Section {
+                        title: "About";
+                        detail: "sync-mpv is free software under the MIT license. Icons are Material Symbols by Google under the Apache License 2.0.";
+
+                        AboutSlint {
+                            height: 120px;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

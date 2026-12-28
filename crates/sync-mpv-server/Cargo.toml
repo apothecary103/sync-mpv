@@ -17,9 +17,9 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
-futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+futures-util.workspace = true
 tokio = { workspace = true, features = ["rt", "macros"] }
-tokio-tungstenite = "0.29.0"
+tokio-tungstenite.workspace = true
 
 [lints]
 workspace = true

@@ -1,0 +1,231 @@
+import { MaterialPalette, MaterialTypography, MaterialText, MaterialStyleMetrics, MaterialAnimations, Icon } from "@material";
+
+// An icon centered in the height of its layout row.
+export component RowIcon inherits VerticalLayout {
+    in property <image> source;
+    in property <color> colorize: MaterialPalette.on_surface_variant;
+    in property <length> size: 24px;
+
+    alignment: center;
+
+    Icon {
+        width: root.size;
+        height: root.size;
+        source: root.source;
+        colorize: root.colorize;
+    }
+}
+
+// Centers its child in the height of a layout row.
+export component Middle inherits VerticalLayout {
+    alignment: center;
+
+    @children
+}
+
+// A surface with the large rounded corners of Material 3 containers.
+export component Panel inherits Rectangle {
+    in property <length> inner_padding: 20px;
+    in property <length> inner_spacing: 12px;
+
+    background: MaterialPalette.surface_container_low;
+    border_radius: 24px;
+    clip: true;
+
+    VerticalLayout {
+        padding: root.inner_padding;
+        spacing: root.inner_spacing;
+
+        @children
+    }
+}
+
+// The title row of a panel, with room for buttons on the right.
+export component PanelHeader {
+    in property <string> title;
+    in property <string> detail;
+    in property <image> icon;
+
+    min_height: 40px;
+
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: stretch;
+
+        RowIcon {
+            source: root.icon;
+            colorize: MaterialPalette.primary;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal_stretch: 1;
+
+            MaterialText {
+                text: root.title;
+                style: MaterialTypography.title_medium;
+                color: MaterialPalette.on_surface;
+            }
+
+            if root.detail != "" : MaterialText {
+                text: root.detail;
+                style: MaterialTypography.body_small;
+                color: MaterialPalette.on_surface_variant;
+            }
+        }
+
+        @children
+    }
+}
+
+// A small label with a colored dot, for the status of a member.
+// kind: 0 idle, 1 loading, 2 ready, 3 buffering.
+export component StatusChip {
+    in property <string> text;
+    in property <int> kind;
+
+    property <color> dot: root.kind == 2 ? #2e9e5b : root.kind == 1 || root.kind == 3 ? #d99a1e : MaterialPalette.outline;
+
+    height: 28px;
+    horizontal_stretch: 0;
+
+    Rectangle {
+        border_radius: 8px;
+        border_width: 1px;
+        border_color: MaterialPalette.outline_variant;
+        background: transparent;
+    }
+
+    HorizontalLayout {
+        padding_left: 10px;
+        padding_right: 12px;
+        spacing: 8px;
+
+        Middle {
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border_radius: 4px;
+                background: root.dot;
+            }
+        }
+
+        MaterialText {
+            vertical_alignment: center;
+            text: root.text;
+            style: MaterialTypography.label_medium;
+            color: MaterialPalette.on_surface_variant;
+        }
+    }
+}
+
+// A round avatar with the first letter of a name.
+export component Initial inherits Rectangle {
+    in property <string> letter;
+    in property <bool> highlighted;
+
+    width: 40px;
+    height: 40px;
+    border_radius: 20px;
+    background: root.highlighted ? MaterialPalette.primary_container : MaterialPalette.secondary_container;
+
+    MaterialText {
+        text: root.letter;
+        horizontal_alignment: center;
+        vertical_alignment: center;
+        style: MaterialTypography.title_medium;
+        color: root.highlighted ? MaterialPalette.on_primary_container : MaterialPalette.on_secondary_container;
+    }
+}
+
+// A short message at the bottom of the window, like a Material snackbar.
+export component Toast {
+    in property <string> text;
+
+    property <bool> shown: root.text != "";
+
+    height: 0;
+
+    bubble := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: root.shown ? -self.height - 24px : -self.height;
+        width: min(layout.preferred_width, parent.width - 32px);
+        height: layout.preferred_height;
+        opacity: root.shown ? 1 : 0;
+        background: MaterialPalette.inverse_surface;
+        border_radius: 4px;
+        drop_shadow_blur: 6px;
+        drop_shadow_offset_y: 3px;
+        drop_shadow_color: MaterialPalette.shadow_15;
+
+        layout := HorizontalLayout {
+            padding_left: 16px;
+            padding_right: 16px;
+            padding_top: 14px;
+            padding_bottom: 14px;
+
+            MaterialText {
+                text: root.text;
+                wrap: word_wrap;
+                style: MaterialTypography.body_medium;
+                color: MaterialPalette.inverse_on_surface;
+            }
+        }
+
+        animate y, opacity {
+            duration: MaterialAnimations.standard_accelerate_duration;
+            easing: MaterialAnimations.standard_easing;
+        }
+    }
+}
+
+// A thin bar that shows the position and seeks when clicked or dragged.
+export component SeekBar {
+    in property <float> progress;
+    in property <bool> enabled: true;
+
+    callback seek(fraction: float);
+
+    property <float> shown_progress: touch.pressed ? clamp(touch.mouse_x / root.width, 0, 1) : root.progress;
+
+    height: 24px;
+
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border_radius: 2px;
+        background: MaterialPalette.secondary_container;
+    }
+
+    Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: parent.width * root.shown_progress;
+        height: 4px;
+        border_radius: 2px;
+        background: root.enabled ? MaterialPalette.primary : MaterialPalette.outline;
+    }
+
+    Rectangle {
+        x: parent.width * root.shown_progress - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: 4px;
+        height: touch.pressed || touch.has_hover ? 20px : 16px;
+        border_radius: 2px;
+        visible: root.enabled;
+        background: MaterialPalette.primary;
+
+        animate height { duration: 100ms; }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse_cursor: pointer;
+
+        pointer_event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                root.seek(clamp(self.mouse_x / root.width, 0, 1));
+            }
+        }
+    }
+}

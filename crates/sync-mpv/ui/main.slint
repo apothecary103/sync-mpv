@@ -1,0 +1,137 @@
+import { MaterialWindow, MaterialPalette, MaterialSchemes } from "@material";
+import { Home, Connecting } from "home.slint";
+import { Room, MemberRow, ItemRow, ChatRow, NowPlaying } from "room.slint";
+import { Settings, SettingsData } from "settings.slint";
+import { Toast } from "parts.slint";
+
+export { MaterialPalette, MaterialSchemes, MemberRow, ItemRow, ChatRow, NowPlaying, SettingsData }
+
+export enum Screen { home, connecting, room }
+
+export component AppWindow inherits MaterialWindow {
+    title: "sync-mpv";
+    preferred_width: 1120px;
+    preferred_height: 760px;
+    min_width: 640px;
+    min_height: 560px;
+    icon: @image-url("../assets/icon.svg");
+
+    in property <Screen> screen: Screen.home;
+    in property <string> error;
+    in property <string> toast;
+
+    in_out property <string> name;
+    in_out property <string> server;
+    in_out property <string> invite;
+
+    in property <string> code;
+    in property <string> invite_link;
+    in property <bool> reconnecting;
+    in property <NowPlaying> now;
+    in property <[MemberRow]> members;
+    in property <[ItemRow]> items;
+    in property <[ChatRow]> messages;
+    in_out property <bool> link_open;
+    in_out property <string> link_text;
+    in_out property <string> draft;
+
+    in_out property <bool> settings_open;
+    in_out property <SettingsData> settings;
+    in property <[color]> accents;
+
+    callback create();
+    callback join();
+    callback cancel();
+    callback leave();
+    callback toggle_pause();
+    callback start_now();
+    callback seek(fraction: float);
+    callback choose_missing();
+    callback add_file();
+    callback add_link(url: string);
+    callback select(id: int);
+    callback remove(id: int);
+    callback send(text: string);
+    callback settings_closed(settings: SettingsData);
+    callback add_folder();
+    callback remove_folder(index: int);
+
+    // Copies the invite link to the clipboard through a hidden text input, because
+    // Slint has no clipboard function of its own.
+    public function copy_invite() {
+        clipboard.text = root.invite_link;
+        clipboard.select_all();
+        clipboard.copy();
+        clipboard.clear_selection();
+    }
+
+    clipboard := TextInput {
+        visible: false;
+        width: 0;
+        height: 0;
+    }
+
+    if root.screen == Screen.home : Home {
+        width: root.width;
+        height: root.height;
+        name <=> root.name;
+        server <=> root.server;
+        invite <=> root.invite;
+        error: root.error;
+        create => { root.create(); }
+        join => { root.join(); }
+        open_settings => { root.settings_open = true; }
+    }
+
+    if root.screen == Screen.connecting : Connecting {
+        width: root.width;
+        height: root.height;
+        server: root.server;
+        cancel => { root.cancel(); }
+    }
+
+    if root.screen == Screen.room : Room {
+        width: root.width;
+        height: root.height;
+        code: root.code;
+        reconnecting: root.reconnecting;
+        now: root.now;
+        members: root.members;
+        items: root.items;
+        messages: root.messages;
+        link_open <=> root.link_open;
+        link_text <=> root.link_text;
+        draft <=> root.draft;
+        leave => { root.leave(); }
+        copy_invite => { root.copy_invite(); }
+        open_settings => { root.settings_open = true; }
+        toggle_pause => { root.toggle_pause(); }
+        start_now => { root.start_now(); }
+        seek(fraction) => { root.seek(fraction); }
+        choose_missing => { root.choose_missing(); }
+        add_file => { root.add_file(); }
+        add_link(url) => { root.add_link(url); }
+        select(id) => { root.select(id); }
+        remove(id) => { root.remove(id); }
+        send(text) => { root.send(text); }
+    }
+
+    if root.settings_open : Settings {
+        width: root.width;
+        height: root.height;
+        data <=> root.settings;
+        accents: root.accents;
+        close => {
+            root.settings_open = false;
+            root.settings_closed(root.settings);
+        }
+        add_folder => { root.add_folder(); }
+        remove_folder(index) => { root.remove_folder(index); }
+    }
+
+    Toast {
+        y: root.height;
+        width: root.width;
+        text: root.toast;
+    }
+}

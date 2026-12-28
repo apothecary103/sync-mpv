@@ -1,0 +1,653 @@
+import { MaterialPalette, MaterialTypography, MaterialText, TextField, FilledButton, TonalButton, TextButton, IconButton, FloatingActionButton, ListView, Icon, StateLayerArea } from "@material";
+import { AppIcons } from "icons.slint";
+import { Panel, PanelHeader, StatusChip, Initial, SeekBar, Middle } from "parts.slint";
+
+export struct MemberRow {
+    name: string,
+    letter: string,
+    status: string,
+    // 0 idle, 1 loading, 2 ready, 3 buffering
+    kind: int,
+    you: bool,
+    note: string,
+}
+
+export struct ItemRow {
+    id: int,
+    title: string,
+    detail: string,
+    current: bool,
+}
+
+export struct ChatRow {
+    name: string,
+    text: string,
+    you: bool,
+}
+
+export struct NowPlaying {
+    has_item: bool,
+    title: string,
+    state: string,
+    position: string,
+    duration: string,
+    progress: float,
+    playing: bool,
+    waiting: bool,
+    // A problem with the local player, and the label of the button that fixes it.
+    missing: string,
+    missing_action: string,
+}
+
+component NowPlayingPanel inherits Panel {
+    in property <NowPlaying> now;
+
+    callback toggle_pause();
+    callback start_now();
+    callback seek(fraction: float);
+    callback choose_missing();
+
+    inner_padding: 24px;
+    inner_spacing: 8px;
+    vertical_stretch: 0;
+    background: MaterialPalette.surface_container;
+
+    MaterialText {
+        text: "Now playing";
+        style: MaterialTypography.label_large;
+        color: MaterialPalette.primary;
+    }
+
+    MaterialText {
+        text: root.now.has_item ? root.now.title : "Nothing yet";
+        style: MaterialTypography.headline_medium;
+        color: MaterialPalette.on_surface;
+    }
+
+    MaterialText {
+        text: root.now.has_item ? root.now.state : "Add a file or a link to the playlist to start.";
+        wrap: word_wrap;
+        style: MaterialTypography.body_medium;
+        color: MaterialPalette.on_surface_variant;
+    }
+
+    if root.now.missing != "" : Rectangle {
+        background: MaterialPalette.tertiary_container;
+        border_radius: 16px;
+        height: missing_layout.preferred_height;
+
+        missing_layout := HorizontalLayout {
+            padding: 12px;
+            padding_left: 16px;
+            spacing: 12px;
+
+            Middle {
+                Icon {
+                    width: 24px;
+                    height: 24px;
+                    source: AppIcons.folder_open;
+                    colorize: MaterialPalette.on_tertiary_container;
+                }
+            }
+
+            MaterialText {
+                horizontal_stretch: 1;
+                vertical_alignment: center;
+                text: root.now.missing;
+                wrap: word_wrap;
+                style: MaterialTypography.body_medium;
+                color: MaterialPalette.on_tertiary_container;
+            }
+
+            FilledButton {
+                text: root.now.missing_action;
+
+                clicked => {
+                    root.choose_missing();
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        height: 8px;
+    }
+
+    SeekBar {
+        progress: root.now.progress;
+        enabled: root.now.has_item && root.now.duration != "";
+
+        seek(fraction) => {
+            root.seek(fraction);
+        }
+    }
+
+    HorizontalLayout {
+        MaterialText {
+            text: root.now.position;
+            style: MaterialTypography.label_medium;
+            color: MaterialPalette.on_surface_variant;
+        }
+
+        Rectangle {
+            horizontal_stretch: 1;
+        }
+
+        MaterialText {
+            text: root.now.duration;
+            style: MaterialTypography.label_medium;
+            color: MaterialPalette.on_surface_variant;
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+
+        Middle {
+            FloatingActionButton {
+                icon: root.now.playing || root.now.waiting ? AppIcons.pause : AppIcons.play;
+                tooltip: root.now.playing || root.now.waiting ? "Pause for everyone" : "Play for everyone";
+
+                clicked => {
+                    root.toggle_pause();
+                }
+            }
+        }
+
+        if root.now.waiting : TextButton {
+            text: "Start without them";
+
+            clicked => {
+                root.start_now();
+            }
+        }
+    }
+}
+
+component PlaylistRow {
+    in property <ItemRow> item;
+
+    callback select();
+    callback remove();
+
+    height: 56px;
+
+    Rectangle {
+        border_radius: 16px;
+        background: root.item.current ? MaterialPalette.secondary_container : transparent;
+    }
+
+    StateLayerArea {
+        border_radius: 16px;
+        color: MaterialPalette.on_surface;
+
+        clicked => {
+            root.select();
+        }
+
+        HorizontalLayout {
+            padding_left: 16px;
+            padding_right: 4px;
+            spacing: 16px;
+
+            Middle {
+                Icon {
+                    width: 24px;
+                    height: 24px;
+                    source: root.item.current ? AppIcons.play : AppIcons.movie;
+                    colorize: root.item.current ? MaterialPalette.on_secondary_container : MaterialPalette.on_surface_variant;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal_stretch: 1;
+
+                MaterialText {
+                    text: root.item.title;
+                    style: MaterialTypography.body_large;
+                    color: root.item.current ? MaterialPalette.on_secondary_container : MaterialPalette.on_surface;
+                }
+
+                if root.item.detail != "" : MaterialText {
+                    text: root.item.detail;
+                    style: MaterialTypography.body_small;
+                    color: MaterialPalette.on_surface_variant;
+                }
+            }
+
+            Middle {
+                IconButton {
+                    icon: AppIcons.delete;
+                    tooltip: "Remove from the playlist";
+
+                    clicked => {
+                        root.remove();
+                    }
+                }
+            }
+        }
+    }
+}
+
+component PlaylistPanel inherits Panel {
+    in property <[ItemRow]> items;
+    in_out property <bool> link_open;
+    in_out property <string> link_text;
+
+    callback add_file();
+    callback add_link(url: string);
+    callback select(id: int);
+    callback remove(id: int);
+
+    vertical_stretch: 1;
+
+    PanelHeader {
+        title: "Playlist";
+        detail: root.items.length == 0 ? "Empty" : root.items.length == 1 ? "1 item" : root.items.length + " items";
+        icon: AppIcons.playlist;
+
+        Middle {
+            TonalButton {
+                icon: AppIcons.folder_open;
+                text: "File";
+                tooltip: "Add a file from this computer";
+
+                clicked => {
+                    root.add_file();
+                }
+            }
+        }
+
+        Middle {
+            TonalButton {
+                icon: AppIcons.link;
+                text: "Link";
+                tooltip: "Add a link, such as a YouTube video";
+
+                clicked => {
+                    root.link_open = !root.link_open;
+                }
+            }
+        }
+    }
+
+    if root.link_open : HorizontalLayout {
+        spacing: 12px;
+
+        TextField {
+            horizontal_stretch: 1;
+            label: "Link";
+            placeholder_text: "https://";
+            supporting_text: "Every member opens it with mpv and yt-dlp.";
+            text <=> root.link_text;
+
+            accepted => {
+                root.add_link(root.link_text);
+            }
+        }
+
+        VerticalLayout {
+            alignment: start;
+            padding_top: 8px;
+
+            FilledButton {
+                text: "Add";
+                enabled: root.link_text != "";
+
+                clicked => {
+                    root.add_link(root.link_text);
+                }
+            }
+        }
+    }
+
+    if root.items.length == 0 : MaterialText {
+        vertical_stretch: 1;
+        vertical_alignment: center;
+        horizontal_alignment: center;
+        text: "Files you add are matched by name on everyone's computer.\nLinks play the same everywhere.";
+        wrap: word_wrap;
+        style: MaterialTypography.body_medium;
+        color: MaterialPalette.on_surface_variant;
+    }
+
+    if root.items.length > 0 : ListView {
+        vertical_stretch: 1;
+
+        for item in root.items : PlaylistRow {
+            item: item;
+
+            select => {
+                root.select(item.id);
+            }
+
+            remove => {
+                root.remove(item.id);
+            }
+        }
+    }
+}
+
+component PeoplePanel inherits Panel {
+    in property <[MemberRow]> members;
+
+    PanelHeader {
+        title: "People";
+        detail: root.members.length == 1 ? "Only you so far" : root.members.length + " watching";
+        icon: AppIcons.group;
+    }
+
+    for member in root.members : HorizontalLayout {
+        spacing: 12px;
+        height: member.note != "" ? 64px : 48px;
+
+        Middle {
+            Initial {
+                letter: member.letter;
+                highlighted: member.you;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal_stretch: 1;
+
+            MaterialText {
+                text: member.you ? member.name + " (you)" : member.name;
+                style: MaterialTypography.body_large;
+                color: MaterialPalette.on_surface;
+            }
+
+            if member.note != "" : MaterialText {
+                text: member.note;
+                style: MaterialTypography.body_small;
+                color: MaterialPalette.error;
+            }
+        }
+
+        Middle {
+            horizontal_stretch: 0;
+
+            StatusChip {
+                text: member.status;
+                kind: member.kind;
+            }
+        }
+    }
+}
+
+component ChatPanel inherits Panel {
+    in property <[ChatRow]> messages;
+    in_out property <string> draft;
+
+    callback send(text: string);
+
+    vertical_stretch: 1;
+
+    PanelHeader {
+        title: "Chat";
+        icon: AppIcons.forum;
+    }
+
+    list := ListView {
+        vertical_stretch: 1;
+        // Keep the newest message in view.
+        viewport_y: min(0px, self.visible_height - self.viewport_height);
+
+        for message in root.messages : HorizontalLayout {
+            alignment: message.you ? end : start;
+            padding_top: 4px;
+            padding_bottom: 4px;
+
+            Rectangle {
+                width: min(bubble.preferred_width, list.visible_width * 0.85);
+                border_radius: 16px;
+                background: message.you ? MaterialPalette.primary_container : MaterialPalette.surface_container_highest;
+
+                bubble := VerticalLayout {
+                    padding: 10px;
+                    padding_left: 14px;
+                    padding_right: 14px;
+                    spacing: 2px;
+
+                    if !message.you : MaterialText {
+                        text: message.name;
+                        style: MaterialTypography.label_medium;
+                        color: MaterialPalette.primary;
+                    }
+
+                    MaterialText {
+                        text: message.text;
+                        wrap: word_wrap;
+                        style: MaterialTypography.body_medium;
+                        color: message.you ? MaterialPalette.on_primary_container : MaterialPalette.on_surface;
+                    }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+
+        TextField {
+            horizontal_stretch: 1;
+            placeholder_text: "Message";
+            text <=> root.draft;
+
+            accepted => {
+                root.send(root.draft);
+            }
+        }
+
+        Middle {
+            IconButton {
+                icon: AppIcons.send;
+                tooltip: "Send";
+                enabled: root.draft != "";
+
+                clicked => {
+                    root.send(root.draft);
+                }
+            }
+        }
+    }
+}
+
+// The screen of a room.
+export component Room {
+    in property <string> code;
+    in property <bool> reconnecting;
+    in property <NowPlaying> now;
+    in property <[MemberRow]> members;
+    in property <[ItemRow]> items;
+    in property <[ChatRow]> messages;
+    in_out property <bool> link_open;
+    in_out property <string> link_text;
+    in_out property <string> draft;
+
+    callback leave();
+    callback copy_invite();
+    callback open_settings();
+    callback toggle_pause();
+    callback start_now();
+    callback seek(fraction: float);
+    callback choose_missing();
+    callback add_file();
+    callback add_link(url: string);
+    callback select(id: int);
+    callback remove(id: int);
+    callback send(text: string);
+
+    property <bool> wide: root.width > 860px;
+
+    VerticalLayout {
+        HorizontalLayout {
+            padding: 8px;
+            padding_left: 8px;
+            padding_right: 16px;
+            spacing: 8px;
+            height: 64px;
+
+            Middle {
+                IconButton {
+                    icon: AppIcons.logout;
+                    tooltip: "Leave the room";
+
+                    clicked => {
+                        root.leave();
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal_stretch: 1;
+
+                MaterialText {
+                    text: "Room " + root.code;
+                    style: MaterialTypography.title_large;
+                    color: MaterialPalette.on_surface;
+                }
+            }
+
+            Middle {
+                TonalButton {
+                    icon: AppIcons.content_copy;
+                    text: "Copy invite";
+                    tooltip: "Copy a link that others can open to join";
+
+                    clicked => {
+                        root.copy_invite();
+                    }
+                }
+            }
+
+            Middle {
+                IconButton {
+                    icon: AppIcons.settings;
+                    tooltip: "Settings";
+
+                    clicked => {
+                        root.open_settings();
+                    }
+                }
+            }
+        }
+
+        if root.reconnecting : Rectangle {
+            height: 40px;
+            background: MaterialPalette.error_container;
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+
+                Middle {
+                    Icon {
+                        width: 20px;
+                        height: 20px;
+                        source: AppIcons.wifi_off;
+                        colorize: MaterialPalette.on_error_container;
+                    }
+                }
+
+                MaterialText {
+                    vertical_alignment: center;
+                    text: "Connection lost. Reconnecting…";
+                    style: MaterialTypography.label_large;
+                    color: MaterialPalette.on_error_container;
+                }
+            }
+        }
+
+        if root.wide : HorizontalLayout {
+            padding: 16px;
+            padding_top: 8px;
+            spacing: 16px;
+
+            VerticalLayout {
+                spacing: 16px;
+                horizontal_stretch: 3;
+
+                NowPlayingPanel {
+                    now: root.now;
+                    toggle_pause => { root.toggle_pause(); }
+                    start_now => { root.start_now(); }
+                    seek(fraction) => { root.seek(fraction); }
+                    choose_missing => { root.choose_missing(); }
+                }
+
+                PlaylistPanel {
+                    items: root.items;
+                    link_open <=> root.link_open;
+                    link_text <=> root.link_text;
+                    add_file => { root.add_file(); }
+                    add_link(url) => { root.add_link(url); }
+                    select(id) => { root.select(id); }
+                    remove(id) => { root.remove(id); }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 16px;
+                width: 340px;
+
+                PeoplePanel {
+                    members: root.members;
+                }
+
+                ChatPanel {
+                    messages: root.messages;
+                    draft <=> root.draft;
+                    send(text) => { root.send(text); }
+                }
+            }
+        }
+
+        if !root.wide : VerticalLayout {
+            padding: 12px;
+            padding_top: 4px;
+            spacing: 12px;
+
+            NowPlayingPanel {
+                now: root.now;
+                toggle_pause => { root.toggle_pause(); }
+                start_now => { root.start_now(); }
+                seek(fraction) => { root.seek(fraction); }
+                choose_missing => { root.choose_missing(); }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+                vertical_stretch: 1;
+
+                PlaylistPanel {
+                    items: root.items;
+                    link_open <=> root.link_open;
+                    link_text <=> root.link_text;
+                    add_file => { root.add_file(); }
+                    add_link(url) => { root.add_link(url); }
+                    select(id) => { root.select(id); }
+                    remove(id) => { root.remove(id); }
+                }
+
+                VerticalLayout {
+                    spacing: 12px;
+
+                    PeoplePanel {
+                        members: root.members;
+                    }
+
+                    ChatPanel {
+                        messages: root.messages;
+                        draft <=> root.draft;
+                        send(text) => { root.send(text); }
+                    }
+                }
+            }
+        }
+    }
+}
