@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=sync-mpv
+GenericName=Watch together
+Comment=Watch videos together, each in your own mpv
+Exec=sync-mpv %u
+Icon=sync-mpv
+Terminal=false
+Categories=AudioVideo;Video;Network;
+Keywords=mpv;watch;party;sync;together;
+MimeType=x-scheme-handler/sync-mpv;
+StartupWMClass=sync-mpv
