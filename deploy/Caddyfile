@@ -1,0 +1,3 @@
+{$SYNC_MPV_DOMAIN} {
+	reverse_proxy sync-mpv-server:8999
+}

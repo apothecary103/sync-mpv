@@ -1,0 +1,44 @@
+# Runs sync-mpv-server behind Caddy, which gets a TLS certificate for your
+# domain. Before you start it:
+#
+# 1. Point your domain's DNS at this machine and open ports 80 and 443.
+# 2. Write `SYNC_MPV_DOMAIN=watch.example.com` into `deploy/.env`.
+# 3. Run `docker compose up -d` in the `deploy` folder.
+
+services:
+  sync-mpv-server:
+    build: ..
+    restart: unless-stopped
+    environment:
+      # Caddy sends the address of each client in X-Forwarded-For.
+      SYNC_MPV_TRUST_PROXY: "1"
+      # To require a password, write it to `deploy/password` and remove the
+      # `#` from the next line and from the `secrets` lines below.
+      # SYNC_MPV_PASSWORD_FILE: /run/secrets/password
+    # secrets: [password]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [sync-mpv-server]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SYNC_MPV_DOMAIN: ${SYNC_MPV_DOMAIN:?write SYNC_MPV_DOMAIN=your.domain into deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+# secrets:
+#   password:
+#     file: ./password
+
+volumes:
+  caddy-data:
+  caddy-config:
