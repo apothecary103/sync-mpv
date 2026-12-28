@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check on ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 60
+    strategy:
+      # A failure on one system says nothing about the other.
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04, macos-15]
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ matrix.system }}-${{ hashFiles('Cargo.lock', 'flake.lock') }}
+          restore-keys: cargo-${{ matrix.system }}-
+      - run: nix develop --command scripts/check.sh
+
+  package:
+    name: Package on ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - run: nix flake check --all-systems
+      - run: nix build --print-build-logs .#sync-mpv .#sync-mpv-server
+      - if: runner.os == 'Linux'
+        run: nix build --print-build-logs .#sync-mpv-server-image
+      - if: runner.os == 'Linux'
+        run: docker build --tag sync-mpv-server .
+      - if: runner.os == 'Linux'
+        name: Smoke test the container
+        run: |
+          docker run --detach --name server --publish 8999:8999 sync-mpv-server
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if curl --silent --fail http://127.0.0.1:8999/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs server
+          exit 1
