@@ -284,6 +284,30 @@ pub enum Refusal {
     Full,
     /// The name is empty or too long.
     Name,
+    /// This address tried too many wrong codes. It can try again later.
+    TooManyAttempts,
+}
+
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Refusal::Version { server } => write!(
+                formatter,
+                "The server speaks version {server} of the protocol and this app speaks version {PROTOCOL_VERSION}. Update the older one."
+            ),
+            Refusal::Password => write!(formatter, "The server password is missing or wrong."),
+            Refusal::NoRoom => write!(
+                formatter,
+                "No room has this code. Check the code, or ask for a new invite."
+            ),
+            Refusal::Full => write!(formatter, "The room is full."),
+            Refusal::Name => write!(formatter, "Choose a name with 1 to 32 characters."),
+            Refusal::TooManyAttempts => write!(
+                formatter,
+                "Too many wrong codes. Wait a few minutes and try again."
+            ),
+        }
+    }
 }
 
 /// Everything a new member needs to show a room.
