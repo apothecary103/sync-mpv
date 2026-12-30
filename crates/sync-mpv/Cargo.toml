@@ -11,6 +11,7 @@ publish.workspace = true
 futures-util.workspace = true
 material-colors.workspace = true
 rfd.workspace = true
+rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 slint.workspace = true
@@ -18,6 +19,9 @@ sync-mpv-core.workspace = true
 sync-mpv-player.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time"] }
 tokio-tungstenite = { workspace = true, features = ["rustls-tls-webpki-roots"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util"] }
 
 [build-dependencies]
 slint-build.workspace = true

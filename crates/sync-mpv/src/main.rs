@@ -9,6 +9,7 @@ mod controller;
 mod media;
 mod settings;
 mod theme;
+mod tls;
 mod ui;
 mod view;
 
@@ -33,6 +34,8 @@ mod generated {
 pub use generated::*;
 
 fn main() -> ExitCode {
+    tls::install_crypto_provider();
+
     let mut settings = settings::load();
     let invite = invite_from_arguments();
 
